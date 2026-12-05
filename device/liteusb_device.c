@@ -275,8 +275,25 @@ int lusbd_register_class(unsigned int dev_idx, unsigned int cfg_val, unsigned in
     }
     class->cfg_idx = i;
     class->if_num_base = cfg->cfg_desc.bNumInterfaces;
+#ifdef USB_EP_DIR_INDEPENDENT
     class->out_ep_num_base = cfg->max_out_ep_num;
     class->in_ep_num_base = cfg->max_in_ep_num;
+#else
+    if (cfg->max_out_ep_num <= cfg->max_in_ep_num)
+    {
+        class->out_ep_num_base = cfg->max_in_ep_num;
+        class->in_ep_num_base = cfg->max_in_ep_num;
+        if (LUSBD_OUT_EP_MAX_NUM < class->out_ep_num_base)
+            class->out_ep_num_base = LUSBD_OUT_EP_MAX_NUM;
+    }
+    else
+    {
+        class->out_ep_num_base = cfg->max_out_ep_num;
+        class->in_ep_num_base = cfg->max_out_ep_num;
+        if (LUSBD_IN_EP_MAX_NUM < class->in_ep_num_base)
+            class->in_ep_num_base = LUSBD_IN_EP_MAX_NUM;
+    }
+#endif
     class->class_data = class_data;
     class->cb = cb;
     class_count++;

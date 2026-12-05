@@ -121,36 +121,36 @@ typedef struct
 
 const static usb_interface_association_descriptor_t cdcacm_iad_desc =
 {
-    sizeof(usb_interface_association_descriptor_t),
-    USB_DESC_TYPE_INTERFACE_ASSOCIATION,
-    0,                             /* bFirstInterface */
-    2,                             /* bInterfaceCount */
-    USB_INTERFACE_CLASS_COMM,      /* bFunctionClass */
-    USB_COMM_IF_SUBCLASS_ACM,      /* bFunctionSubClass */
-    USB_COMM_IF_PROTOCOL_AT_V250,  /* bFunctionProtocol */
-    0                              /* iFunction */
+    .bLength = sizeof(usb_interface_association_descriptor_t),
+    .bDescriptorType = USB_DESC_TYPE_INTERFACE_ASSOCIATION,
+    .bFirstInterface = 0,
+    .bInterfaceCount = 2,
+    .bFunctionClass = USB_INTERFACE_CLASS_COMM,
+    .bFunctionSubClass = USB_COMM_IF_SUBCLASS_ACM,
+    .bFunctionProtocol = USB_COMM_IF_PROTOCOL_AT_V250,
+    .iFunction = 0
 };
 
 const static usb_interface_descriptor_t cdcacm_comm_if_desc =
 {
-    sizeof(usb_interface_descriptor_t),
-    USB_DESC_TYPE_INTERFACE,
-    0,                             /* bInterfaceNumber */
-    0,                             /* bAlternateSetting */
-    1,                             /* bNumEndpoints */
-    USB_INTERFACE_CLASS_COMM,      /* bInterfaceClass */
-    USB_COMM_IF_SUBCLASS_ACM,      /* bInterfaceSubClass */
-    USB_COMM_IF_PROTOCOL_AT_V250,  /* bInterfaceProtocol */
-    0x00                           /* iInterface */
+    .bLength = sizeof(usb_interface_descriptor_t),
+    .bDescriptorType = USB_DESC_TYPE_INTERFACE,
+    .bInterfaceNumber = 0,
+    .bAlternateSetting = 0,
+    .bNumEndpoints = 1,
+    .bInterfaceClass = USB_INTERFACE_CLASS_COMM,
+    .bInterfaceSubClass = USB_COMM_IF_SUBCLASS_ACM,
+    .bInterfaceProtocol = USB_COMM_IF_PROTOCOL_AT_V250,
+    .iInterface = 0x00
 };
 
 const static comm_if_header_desc_t cdcacm_header_desc =
 {
-    sizeof(comm_if_header_desc_t),
-    USB_DESC_TYPE_CS_INTERFACE,
-    COMM_IF_FUNC_DESC_ID_HEADER,  /* bDescriptorSubtype; */
-    0x10,                         /* bcdCDC_l; */
-    0x01                          /* bcdCDC_h; */
+    .bFunctionLength = sizeof(comm_if_header_desc_t),
+    .bDescriptorType = USB_DESC_TYPE_CS_INTERFACE,
+    .bDescriptorSubtype = COMM_IF_FUNC_DESC_ID_HEADER,
+    .bcdCDC_l = 0x10,
+    .bcdCDC_h = 0x01
 };
 
 const static cdcacm_acm_desc_t cdcacm_acm_desc =
@@ -168,11 +168,11 @@ const static cdcacm_acm_desc_t cdcacm_acm_desc =
 
 const static cdcacm_union_desc_t cdcacm_union_desc =
 {
-    sizeof(cdcacm_union_desc_t),
-    USB_DESC_TYPE_CS_INTERFACE,
-    COMM_IF_FUNC_DESC_ID_UNION,  /* bDescriptorSubtype; */
-    0,                           /* bControlInterface */
-    1                            /* bSubordinateInterface0 */
+    .bFunctionLength = sizeof(cdcacm_union_desc_t),
+    .bDescriptorType = USB_DESC_TYPE_CS_INTERFACE,
+    .bDescriptorSubtype = COMM_IF_FUNC_DESC_ID_UNION,
+    .bControlInterface = 0,
+    .bSubordinateInterface0 = 1
 };
 
 const static cdcacm_cm_desc_t cdcacm_cm_desc =
@@ -209,15 +209,15 @@ const static usb_endpoint_descriptor_t cdcacm_cmd_ep_desc =
 
 const static usb_interface_descriptor_t cdcacm_data_if_desc =
 {
-    sizeof(usb_interface_descriptor_t),
-    USB_DESC_TYPE_INTERFACE, 
-    1,                         /* bInterfaceNumber */
-    0,                         /* bAlternateSetting */
-    2,                         /* bNumEndpoints */
-    USB_INTERFACE_CLASS_DATA,  /* bInterfaceClass */
-    0,                         /* bInterfaceSubClass */
-    0,                         /* bInterfaceProtocol */
-    0                          /* iInterface */
+    .bLength = sizeof(usb_interface_descriptor_t),
+    .bDescriptorType = USB_DESC_TYPE_INTERFACE,
+    .bInterfaceNumber = 1,
+    .bAlternateSetting = 0,
+    .bNumEndpoints = 2,
+    .bInterfaceClass = USB_INTERFACE_CLASS_DATA,
+    .bInterfaceSubClass = 0,
+    .bInterfaceProtocol = 0,
+    .iInterface = 0
 };
 
 const static usb_endpoint_descriptor_t cdcacm_data_out_ep_desc =
@@ -504,15 +504,12 @@ int cdcacmd_add_class(unsigned int dev_idx, unsigned int cfg_val, unsigned int i
         return -1;
     if (lusbd_alloc_interface(class_idx, 2, &if_num_base))
         return -1;
-    if (lusbd_add_endpoint(class_idx, 0, 0, LUSBD_DIR_IN, 1, LUSBD_EP_TYPE_INTERRUPT, 8, &in_ep_num_base))
+    if (lusbd_add_endpoint(class_idx, 0, 0, LUSBD_DIR_IN, CDCACM_COMM_IN_EP_NUM, LUSBD_EP_TYPE_INTERRUPT, 8, &in_ep_num_base))
         return -1;
-#ifdef USB_EP_DIR_INDEPENDENT
-    if (lusbd_add_endpoint(class_idx, 1, 0, LUSBD_DIR_OUT, 1, LUSBD_EP_TYPE_BULK, LUSBD_MAX_PACKET_SIZE_FS_BULK, &out_ep_num_base))
-#else
-    if (lusbd_add_endpoint(class_idx, 1, 0, LUSBD_DIR_OUT, 2, LUSBD_EP_TYPE_BULK, LUSBD_MAX_PACKET_SIZE_FS_BULK, &out_ep_num_base))
-#endif
+    if (lusbd_add_endpoint(class_idx, 1, 0, LUSBD_DIR_OUT, CDCACM_DATA_OUT_EP_NUM, LUSBD_EP_TYPE_BULK,
+                           LUSBD_MAX_PACKET_SIZE_FS_BULK, &out_ep_num_base))
         return -1;
-    if (lusbd_add_endpoint(class_idx, 1, 0, LUSBD_DIR_IN, 2, LUSBD_EP_TYPE_BULK, LUSBD_MAX_PACKET_SIZE_FS_BULK, NULL))
+    if (lusbd_add_endpoint(class_idx, 1, 0, LUSBD_DIR_IN, CDCACM_DATA_IN_EP_NUM, LUSBD_EP_TYPE_BULK, LUSBD_MAX_PACKET_SIZE_FS_BULK, NULL))
         return -1;
 
     memcpy(buf, &cdcacm_iad_desc, sizeof(cdcacm_iad_desc));
@@ -578,11 +575,12 @@ int cdcacmd_add_class(unsigned int dev_idx, unsigned int cfg_val, unsigned int i
         return -1;
     if (lusbd_alloc_interface(class_idx, 2, &if_num_base))
         return -1;
-    if (lusbd_add_endpoint(class_idx, 0, 0, LUSBD_DIR_IN, 1, LUSBD_EP_TYPE_INTERRUPT, 8, &hs_in_ep_num_base))
+    if (lusbd_add_endpoint(class_idx, 0, 0, LUSBD_DIR_IN, CDCACM_COMM_IN_EP_NUM, LUSBD_EP_TYPE_INTERRUPT, 8, &hs_in_ep_num_base))
         return -1;
-    if (lusbd_add_endpoint(class_idx, 1, 0, LUSBD_DIR_OUT, 1, LUSBD_EP_TYPE_BULK, USB_EP_MAX_PACKET_SIZE_HS_BULK, &hs_out_ep_num_base))
+    if (lusbd_add_endpoint(class_idx, 1, 0, LUSBD_DIR_OUT, CDCACM_DATA_OUT_EP_NUM, LUSBD_EP_TYPE_BULK,
+                           USB_EP_MAX_PACKET_SIZE_HS_BULK, &hs_out_ep_num_base))
         return -1;
-    if (lusbd_add_endpoint(class_idx, 1, 0, LUSBD_DIR_IN, 2, LUSBD_EP_TYPE_BULK, USB_EP_MAX_PACKET_SIZE_HS_BULK, NULL))
+    if (lusbd_add_endpoint(class_idx, 1, 0, LUSBD_DIR_IN, CDCACM_DATA_IN_EP_NUM, LUSBD_EP_TYPE_BULK, USB_EP_MAX_PACKET_SIZE_HS_BULK, NULL))
         return -1;
 
     memcpy(buf, &cdcacm_iad_desc, sizeof(cdcacm_iad_desc));
