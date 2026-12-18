@@ -249,7 +249,7 @@ int lusbd_hal_ep_rx(unsigned int dev_idx, unsigned int ep_num, void *buf, unsign
             return -1;
         hal_ep_list[0].rx_buf = buf;
         hal_ep_list[0].rx_total_len = len;
-        USB_SetEpRxCnt(ENDP0, len);
+        USB_SetEpRxCnt(ENDP0, len ? len : hal_ep_list[0].rx_mps);
         USB_SetEpRxValid(ENDP0);
         return 0;
     }
@@ -295,7 +295,10 @@ int lusbd_hal_init_eps(unsigned int dev_idx, const lusbd_ep_t *out_ep_list, unsi
         if (0 == ep->used)
             continue;
 
-        buf_size = (ep->max_alt_mps + 3) & ~0x03;
+        if (62 < ep->max_alt_mps)
+            buf_size = (ep->max_alt_mps + 31) & ~31;
+        else
+            buf_size = (ep->max_alt_mps + 3) & ~3;
         if (PACKET_BUFFER_MEMORY_SIZE < buf_offset + buf_size)
         {
             LUSBD_ERROR("Failed to init eps, required PBM exceeds the max(%u)", PACKET_BUFFER_MEMORY_SIZE);
@@ -465,7 +468,7 @@ static void transfer_handler(void)
                     {
                         SetEPRxStatus(ENDP0, EP_RX_STALL);
                         SetEPTxStatus(ENDP0, EP_TX_STALL);
-                        LUSBD_ERROR("n32h49 setup packet len(%u) invalid, ep0 halted", USB_GetEpRxCnt(ENDP0));
+                        LUSBD_ERROR("n32h49 setup packet len(%u) invalid, ep0 halted", recv_len);
                     }
                     else
                     {
