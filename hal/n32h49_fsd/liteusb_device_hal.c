@@ -151,6 +151,7 @@ int lusbd_hal_ep_open(unsigned int dev_idx, unsigned int dir, unsigned int ep_nu
         hal_ep_list[ep_num].tx_buf = NULL;
         hal_ep_list[ep_num].tx_mps = mps;
         SetEPTxStatus(ep_num, EP_TX_NAK);
+        USB_ClrDattogTx(ep_num);
     }
     else
     {
@@ -159,6 +160,7 @@ int lusbd_hal_ep_open(unsigned int dev_idx, unsigned int dir, unsigned int ep_nu
         hal_ep_list[ep_num].rx_buf = NULL;
         hal_ep_list[ep_num].rx_mps = mps;
         SetEPRxStatus(ep_num, EP_RX_NAK);
+        USB_ClrDattogRx(ep_num);
     }
     return 0;
 }
