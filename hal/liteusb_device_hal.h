@@ -7,7 +7,7 @@
 
 int lusbd_hal_start_device(unsigned int dev_idx);
 int lusbd_hal_stop_device(unsigned int dev_idx);
-int lusbd_hal_ep_open(unsigned int dev_idx, unsigned int dir, unsigned int ep_num, unsigned int mps, unsigned int type);
+int lusbd_hal_ep_open(unsigned int dev_idx, unsigned int dir, unsigned int ep_num, unsigned int type, unsigned int mps);
 int lusbd_hal_ep_set_halt(unsigned int dev_idx, unsigned int dir, unsigned int ep_num);
 int lusbd_hal_ep_clear_halt(unsigned int dev_idx, unsigned int dir, unsigned int ep_num);
 int lusbd_hal_ep_tx(unsigned int dev_idx, unsigned int ep_num, const void *buf, unsigned int len);

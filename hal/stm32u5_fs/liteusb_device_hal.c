@@ -41,9 +41,9 @@ int lusbd_hal_stop_device(unsigned int dev_idx)
     return 0;
 }
 
-int lusbd_hal_ep_open(unsigned int dev_idx, unsigned int dir, unsigned int ep_num, unsigned int mps, unsigned int type)
+int lusbd_hal_ep_open(unsigned int dev_idx, unsigned int dir, unsigned int ep_num, unsigned int type, unsigned int mps)
 {
-    if (LUSBD_DIR_IN == dir)
+    if (dir)
         ep_num |= 0x80;
     if (HAL_PCD_EP_Open(&hpcd_USB_OTG_FS, ep_num, mps, type))
         return -1;
@@ -52,7 +52,7 @@ int lusbd_hal_ep_open(unsigned int dev_idx, unsigned int dir, unsigned int ep_nu
 
 int lusbd_hal_ep_set_halt(unsigned int dev_idx, unsigned int dir, unsigned int ep_num)
 {
-    if (LUSBD_DIR_IN == dir)
+    if (dir)
         ep_num |= 0x80;
     if (0 == ep_num)
     {
@@ -67,7 +67,7 @@ int lusbd_hal_ep_set_halt(unsigned int dev_idx, unsigned int dir, unsigned int e
 
 int lusbd_hal_ep_clear_halt(unsigned int dev_idx, unsigned int dir, unsigned int ep_num)
 {
-    if (LUSBD_DIR_IN == dir)
+    if (dir)
         ep_num |= 0x80;
     if (HAL_PCD_EP_ClrStall(&hpcd_USB_OTG_FS, (uint8_t)ep_num))
         return -1;

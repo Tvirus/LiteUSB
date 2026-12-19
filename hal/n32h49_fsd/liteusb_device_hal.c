@@ -135,7 +135,7 @@ int lusbd_hal_stop_device(unsigned int dev_idx)
     return 0;
 }
 
-int lusbd_hal_ep_open(unsigned int dev_idx, unsigned int dir, unsigned int ep_num, unsigned int mps, unsigned int type)
+int lusbd_hal_ep_open(unsigned int dev_idx, unsigned int dir, unsigned int ep_num, unsigned int type, unsigned int mps)
 {
     if (0 == ep_num)
         return 0;
@@ -144,7 +144,7 @@ int lusbd_hal_ep_open(unsigned int dev_idx, unsigned int dir, unsigned int ep_nu
         return -1;
 
     USB_SetEpType(ep_num, get_n32_ep_type(type));
-    if (LUSBD_DIR_IN == dir)
+    if (dir)
     {
         hal_ep_list[ep_num].tx_total_len = 0;
         hal_ep_list[ep_num].tx_remaining_len = 0;
@@ -168,7 +168,7 @@ int lusbd_hal_ep_set_halt(unsigned int dev_idx, unsigned int dir, unsigned int e
     if (LUSBD_IN_EP_MAX_NUM < ep_num)
         return -1;
 
-    if (LUSBD_DIR_IN == dir)
+    if (dir)
     {
         hal_ep_list[ep_num].tx_total_len = 0;
         hal_ep_list[ep_num].tx_remaining_len = 0;
@@ -190,7 +190,7 @@ int lusbd_hal_ep_clear_halt(unsigned int dev_idx, unsigned int dir, unsigned int
     if (LUSBD_IN_EP_MAX_NUM < ep_num)
         return -1;
 
-    if (LUSBD_DIR_IN == dir)
+    if (dir)
     {
         USB_ClrDattogTx(ep_num);
         SetEPTxStatus(ep_num, EP_TX_NAK);
@@ -304,13 +304,8 @@ int lusbd_hal_init_eps(unsigned int dev_idx, const lusbd_ep_t *out_ep_list, unsi
             LUSBD_ERROR("Failed to init eps, required PBM exceeds the max(%u)", PACKET_BUFFER_MEMORY_SIZE);
             return -1;
         }
-        hal_ep_list[i].rx_mps = ep->max_packet_size;
-        hal_ep_list[i].rx_total_len = 0;
-        hal_ep_list[i].rx_remaining_len = 0;
-        hal_ep_list[i].rx_buf = NULL;
         USB_SetEpRxAddr(i, buf_offset);
-        USB_SetEpType(i, get_n32_ep_type(ep->type));
-        SetEPRxStatus(i, EP_RX_NAK);
+        lusbd_hal_ep_open(dev_idx, 0, i, ep->type, ep->max_packet_size);
 
         LUSBD_DEBUG("Set out ep(%u) PBM addr:%u size:%u", i, buf_offset, buf_size);
         buf_offset += buf_size;
@@ -327,13 +322,8 @@ int lusbd_hal_init_eps(unsigned int dev_idx, const lusbd_ep_t *out_ep_list, unsi
             LUSBD_ERROR("Failed to init eps, required PBM exceeds the max(%u)", PACKET_BUFFER_MEMORY_SIZE);
             return -1;
         }
-        hal_ep_list[i].tx_mps = ep->max_packet_size;
-        hal_ep_list[i].tx_total_len = 0;
-        hal_ep_list[i].tx_remaining_len = 0;
-        hal_ep_list[i].tx_buf = NULL;
         USB_SetEpTxAddr(i, buf_offset);
-        USB_SetEpType(i, get_n32_ep_type(ep->type));
-        SetEPTxStatus(i, EP_TX_NAK);
+        lusbd_hal_ep_open(dev_idx, 1, i, ep->type, ep->max_packet_size);
 
         LUSBD_DEBUG("Set in ep(%u) PBM addr:%u size:%u", i, buf_offset, buf_size);
         buf_offset += buf_size;

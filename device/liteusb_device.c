@@ -374,7 +374,20 @@ int lusbd_add_endpoint(unsigned int class_idx, unsigned int if_num, uint8_t alt_
     }
     ep = &lusbd_ep_list[ep_count];
 
-    if (LUSBD_DIR_OUT == dir)
+    if (dir)
+    {
+        if ((LUSBD_IN_EP_MAX_NUM - ep_class->in_ep_num_base) < ep_num)
+        {
+            LUSBD_ERROR("Failed to add endpoint, IN endpoint num(%u+%u) exceeds the max(%u)", ep_class->in_ep_num_base, ep_num, LUSBD_IN_EP_MAX_NUM);
+            return -1;
+        }
+        ep->ep_num = ep_class->in_ep_num_base + ep_num;
+        if (cfg->max_in_ep_num < ep->ep_num)
+            cfg->max_in_ep_num = ep->ep_num;
+        if (ep_num_base)
+            *ep_num_base = ep_class->in_ep_num_base;
+    }
+    else
     {
         if ((LUSBD_OUT_EP_MAX_NUM - ep_class->out_ep_num_base) < ep_num)
         {
@@ -387,19 +400,6 @@ int lusbd_add_endpoint(unsigned int class_idx, unsigned int if_num, uint8_t alt_
             cfg->max_out_ep_num = ep->ep_num;
         if (ep_num_base)
             *ep_num_base = ep_class->out_ep_num_base;
-    }
-    else
-    {
-        if ((LUSBD_IN_EP_MAX_NUM - ep_class->in_ep_num_base) < ep_num)
-        {
-            LUSBD_ERROR("Failed to add endpoint, IN endpoint num(%u+%u) exceeds the max(%u)", ep_class->in_ep_num_base, ep_num, LUSBD_IN_EP_MAX_NUM);
-            return -1;
-        }
-        ep->ep_num = ep_class->in_ep_num_base + ep_num;
-        if (cfg->max_in_ep_num < ep->ep_num)
-            cfg->max_in_ep_num = ep->ep_num;
-        if (ep_num_base)
-            *ep_num_base = ep_class->in_ep_num_base;
     }
 
     ep->used = 1;
@@ -645,7 +645,7 @@ static int lusbd_activate_cfg(unsigned int dev_idx, unsigned int cfg_val)
         if (0 == to_ep->alt_num)
             to_ep->active = 1;
 
-        if (LUSBD_DIR_IN == from_ep->dir)
+        if (from_ep->dir)
         {
             if (max_in_ep_num < from_ep->ep_num)
                 max_in_ep_num = from_ep->ep_num;
@@ -657,13 +657,13 @@ static int lusbd_activate_cfg(unsigned int dev_idx, unsigned int cfg_val)
         }
     }
     dev->active_eps[0][0].used = 1;
-    dev->active_eps[0][0].dir = LUSBD_DIR_OUT;
+    dev->active_eps[0][0].dir = 0;
     dev->active_eps[0][0].type = LUSBD_EP_TYPE_CONTROL;
     dev->active_eps[0][0].max_packet_size = LUSBD_MAX_PACKET_SIZE_EP0;
     dev->active_eps[0][0].max_alt_mps = LUSBD_MAX_PACKET_SIZE_EP0;
     dev->active_eps[0][0].active = 1;
     dev->active_eps[1][0].used = 1;
-    dev->active_eps[1][0].dir = LUSBD_DIR_IN;
+    dev->active_eps[1][0].dir = 1;
     dev->active_eps[1][0].type = LUSBD_EP_TYPE_CONTROL;
     dev->active_eps[1][0].max_packet_size = LUSBD_MAX_PACKET_SIZE_EP0;
     dev->active_eps[1][0].max_alt_mps = LUSBD_MAX_PACKET_SIZE_EP0;
@@ -1011,8 +1011,8 @@ void lusbd_reset_handler(unsigned int dev_idx, unsigned int speed)
     lusbd_update_dev_desc(dev_idx);
 
     lusbd_activate_cfg(dev_idx, 0);
-    lusbd_hal_ep_open(dev_idx, 0, 0, LUSBD_MAX_PACKET_SIZE_EP0, USB_EP_DESC_TRANSFER_TYPE_CONTROL);
-    lusbd_hal_ep_open(dev_idx, 1, 0, LUSBD_MAX_PACKET_SIZE_EP0, USB_EP_DESC_TRANSFER_TYPE_CONTROL);
+    lusbd_hal_ep_open(dev_idx, 0, 0, USB_EP_DESC_TRANSFER_TYPE_CONTROL, LUSBD_MAX_PACKET_SIZE_EP0);
+    lusbd_hal_ep_open(dev_idx, 1, 0, USB_EP_DESC_TRANSFER_TYPE_CONTROL, LUSBD_MAX_PACKET_SIZE_EP0);
 
     LUSBD_DEBUG("Dev(%u) reset, speed:%u", dev_idx, speed);
 }
