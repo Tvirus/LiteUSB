@@ -76,8 +76,29 @@ int lusbd_hal_ep_clear_halt(unsigned int dev_idx, unsigned int dir, unsigned int
 
 int lusbd_hal_ep_tx(unsigned int dev_idx, unsigned int ep_num, const void *buf, unsigned int len)
 {
-    if ((0 == ep_num) && (hpcd_USB_OTG_FS.IN_ep[0].maxpacket < len))
-        return -1;
+    unsigned int mps;
+
+    mps = hpcd_USB_OTG_FS.IN_ep[ep_num].maxpacket;
+    if (ep_num)
+    {
+        if (0 == mps)
+            return -1;
+        if (EP_TYPE_ISOC == hpcd_USB_OTG_FS.IN_ep[ep_num].type)
+        {
+            if (mps < len)
+                return -1;
+        }
+        else
+        {
+            if (((0x3ff * mps) < len) || (0x7FFFF < len))
+                return -1;
+        }
+    }
+    else
+    {
+        if (mps < len)
+            return -1;
+    }
     if (HAL_PCD_EP_Transmit(&hpcd_USB_OTG_FS, ep_num, (uint8_t *)buf, len))
         return -1;
     return 0;
@@ -90,22 +111,32 @@ int lusbd_hal_ep_rx(unsigned int dev_idx, unsigned int ep_num, void *buf, unsign
     if ((NULL == buf) && len)
         return -1;
 
+    mps = hpcd_USB_OTG_FS.OUT_ep[ep_num].maxpacket;
     if (ep_num)
     {
-        mps = hpcd_USB_OTG_FS.OUT_ep[ep_num].maxpacket;
         if (0 == mps)
             return -1;
-        if (len % mps)
+        if (EP_TYPE_ISOC == hpcd_USB_OTG_FS.OUT_ep[ep_num].type)
         {
-            LUSBD_ERROR("STM32U5 out ep(%u) rx buf size(%u) must be a multiple of MPS(%u)", ep_num, len, mps);
-            return -1;
+            if (mps != len)
+                return -1;
+        }
+        else
+        {
+            if (((0x3ff * mps) < len) || (0x7FFFF < len))
+                return -1;
+            if (len % mps)
+            {
+                LUSBD_ERROR("STM32U5 out ep(%u) rx buf size(%u) must be a multiple of MPS(%u)", ep_num, len, mps);
+                return -1;
+            }
         }
         if (HAL_PCD_EP_Receive(&hpcd_USB_OTG_FS, ep_num, (uint8_t *)buf, len))
             return -1;
     }
     else
     {
-        if (hpcd_USB_OTG_FS.OUT_ep[0].maxpacket < len)
+        if (mps < len)
             return -1;
 
         ep0_rx_buf = buf;
@@ -116,9 +147,9 @@ int lusbd_hal_ep_rx(unsigned int dev_idx, unsigned int ep_num, void *buf, unsign
             ep0_rx_need_copy = 0;
             ep0_rx_len = 0;
         }
-        else if (hpcd_USB_OTG_FS.OUT_ep[0].maxpacket > len)
+        else if (mps > len)
         {
-            if (HAL_PCD_EP_Receive(&hpcd_USB_OTG_FS, 0, ep0_rx_tmp_buf, hpcd_USB_OTG_FS.OUT_ep[0].maxpacket))
+            if (HAL_PCD_EP_Receive(&hpcd_USB_OTG_FS, 0, ep0_rx_tmp_buf, mps))
                 return -1;
             ep0_rx_len = len;
             ep0_rx_need_copy = 1;
