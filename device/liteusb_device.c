@@ -527,12 +527,12 @@ static int lusbd_update_dev_desc(unsigned int dev_idx)
 
 static void lusbd_notify_classes_deactivate(unsigned int dev_idx)
 {
-    lusbd_dev_t *dev;
     unsigned int cfg_idx;
     int i;
 
-    dev = &lusbd_dev_list[dev_idx];
-    cfg_idx = dev->cur_cfg_idx;
+    if (0 == lusbd_dev_list[dev_idx].cur_cfg_val)
+        return;
+    cfg_idx = lusbd_dev_list[dev_idx].cur_cfg_idx;
 
     for (i = 0; i < class_count; i++)
     {
@@ -734,6 +734,9 @@ int lusbd_stop_device(unsigned int dev_idx)
     if (lusbd_hal_stop_device(dev_idx))
         return -1;
     lusbd_dev_list[dev_idx].dev_state = USB_STATE_NOTATTACHED;
+    lusbd_dev_list[dev_idx].suspend = 0;
+    lusbd_notify_classes_deactivate(dev_idx);
+    lusbd_activate_cfg(dev_idx, 0);
     return 0;
 }
 
@@ -953,9 +956,11 @@ void lusbd_disconnect_handler(unsigned int dev_idx)
     if (LUSBD_DEV_COUNT <= dev_idx)
         return;
     lusbd_dev_list[dev_idx].dev_state = USB_STATE_NOTATTACHED;
+    lusbd_dev_list[dev_idx].suspend = 0;
     LUSBD_INFO("Dev(%u) disconnected", dev_idx);
 
     lusbd_notify_classes_deactivate(dev_idx);
+    lusbd_activate_cfg(dev_idx, 0);
     if (lusbd_dev_list[dev_idx].user_cb)
         lusbd_dev_list[dev_idx].user_cb(dev_idx, LUSBD_USER_EVENT_DISCONNECTED);
 }
@@ -1516,8 +1521,7 @@ static void setup_set_config(unsigned int dev_idx, const usb_setup_data_t *setup
     }
 
     cfg_val = setup_data->wValue_l;
-    if (lusbd_dev_list[dev_idx].cur_cfg_val)
-        lusbd_notify_classes_deactivate(dev_idx);
+    lusbd_notify_classes_deactivate(dev_idx);
     if (lusbd_activate_cfg(dev_idx, cfg_val))
     {
         lusbd_ep_set_halt(dev_idx, 0, 0);
