@@ -543,10 +543,31 @@ static void lusbd_notify_classes_deactivate(unsigned int dev_idx)
     }
 }
 
+static int get_cfg_idx(unsigned int dev_idx, unsigned int cfg_val)
+{
+    unsigned int is_hs = 0;
+    int i;
+
+#if LUSBD_MAX_SPEED == LUSBD_HIGH_SPEED
+    is_hs = (LUSBD_HIGH_SPEED == lusbd_dev_list[dev_idx].enum_speed);
+#endif
+
+    for (i = 0; i < cfg_count; i++)
+    {
+        if (   (lusbd_cfg_list[i].dev_idx == dev_idx)
+            && (lusbd_cfg_list[i].cfg_val == cfg_val)
+            && (lusbd_cfg_list[i].is_hs == is_hs))
+        {
+            return i;
+        }
+    }
+    return -1;
+}
+
 static int lusbd_activate_cfg(unsigned int dev_idx, unsigned int cfg_val)
 {
     unsigned int is_hs = 0;
-    unsigned int cur_cfg_idx;
+    int cur_cfg_idx;
     lusbd_dev_t *dev;
     lusbd_if_t *from_if;
     lusbd_if_t *to_if;
@@ -573,17 +594,8 @@ static int lusbd_activate_cfg(unsigned int dev_idx, unsigned int cfg_val)
     is_hs = (LUSBD_HIGH_SPEED == dev->enum_speed);
 #endif
 
-    for (i = 0; i < cfg_count; i++)
-    {
-        if (   (lusbd_cfg_list[i].dev_idx == dev_idx)
-            && (lusbd_cfg_list[i].cfg_val == cfg_val)
-            && (lusbd_cfg_list[i].is_hs == is_hs))
-        {
-            cur_cfg_idx = i;
-            break;
-        }
-    }
-    if (cfg_count <= i)
+    cur_cfg_idx = get_cfg_idx(dev_idx, cfg_val);
+    if (0 > cur_cfg_idx)
     {
         LUSBD_ERROR("Failed to activate config, dev:%u cfg_val:%u hs:%u not found", dev_idx, cfg_val, is_hs);
         return -1;
@@ -1559,6 +1571,13 @@ static void setup_set_config(unsigned int dev_idx, const usb_setup_data_t *setup
     }
 
     cfg_val = setup_data->wValue_l;
+    if (cfg_val && (0 > get_cfg_idx(dev_idx, cfg_val)))
+    {
+        lusbd_ep_set_halt(dev_idx, 0, 0);
+        LUSBD_INFO("Dev(%u) setup set_config invalid, cfg_val:%u not found", dev_idx, cfg_val);
+        return;
+    }
+
     lusbd_notify_classes_deactivate(dev_idx);
     if (lusbd_activate_cfg(dev_idx, cfg_val))
     {
