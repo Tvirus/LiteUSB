@@ -1067,6 +1067,20 @@ static void setup_get_status(unsigned int dev_idx, const usb_setup_data_t *setup
             LUSBD_INFO("Dev(%u) setup get_status interface unsupported in unconfigured state(%u), ep0 halted", dev_idx, dev->dev_state);
             return;
         }
+        if (   (0 != setup_data->wIndex_h)
+            || (LUSBD_IF_LIST_LEN <= setup_data->wIndex_l))
+        {
+            lusbd_ep_set_halt(dev_idx, 0, 0);
+            LUSBD_INFO("Dev(%u) setup get_status interface invalid, wIndex:0x%02x%02x, ep0 halted",
+                       dev_idx, setup_data->wIndex_h, setup_data->wIndex_l);
+            return;
+        }
+        if (0 == dev->active_ifs[setup_data->wIndex_l].used)
+        {
+            lusbd_ep_set_halt(dev_idx, 0, 0);
+            LUSBD_INFO("Dev(%u) setup get_status interface invalid, if_num(%u) is not used, ep0 halted", dev_idx, setup_data->wIndex_l);
+            return;
+        }
         dev->tx_buf.interface_status[0] = 0;
         dev->tx_buf.interface_status[1] = 0;
         lusbd_ep0_send(dev_idx, dev->tx_buf.interface_status, sizeof(dev->tx_buf.interface_status), 0);
@@ -1074,6 +1088,14 @@ static void setup_get_status(unsigned int dev_idx, const usb_setup_data_t *setup
     }
     else if (USB_REQ_RECIPIENT_ENDPOINT == setup_data->bmRequestType_recipient)
     {
+        if (   (0 != setup_data->wIndex_h)
+            || (0 != (setup_data->wIndex_l & 0x70)))
+        {
+            lusbd_ep_set_halt(dev_idx, 0, 0);
+            LUSBD_INFO("Dev(%u) setup get_status endpoint invalid, wIndex:0x%02x%02x, ep0 halted",
+                       dev_idx, setup_data->wIndex_h, setup_data->wIndex_l);
+            return;
+        }
         dir = !!(setup_data->wIndex_l & 0x80);
         ep_num = setup_data->wIndex_l & 0x0f;
         if (ep_num && (USB_STATE_CONFIGURED > dev->dev_state))
@@ -1140,6 +1162,14 @@ static void setup_clear_feature(unsigned int dev_idx, const usb_setup_data_t *se
 
     if ((USB_REQ_FEATURE_ENDPOINT_HALT == feature) && (USB_REQ_RECIPIENT_ENDPOINT == setup_data->bmRequestType_recipient))
     {
+        if (   (0 != setup_data->wIndex_h)
+            || (0 != (setup_data->wIndex_l & 0x70)))
+        {
+            lusbd_ep_set_halt(dev_idx, 0, 0);
+            LUSBD_INFO("Dev(%u) setup clear_feature endpoint invalid, wIndex:0x%02x%02x, ep0 halted",
+                       dev_idx, setup_data->wIndex_h, setup_data->wIndex_l);
+            return;
+        }
         dir = !!(setup_data->wIndex_l & 0x80);
         ep_num = setup_data->wIndex_l & 0x0f;
         if (ep_num && (USB_STATE_CONFIGURED > dev->dev_state))
@@ -1152,7 +1182,7 @@ static void setup_clear_feature(unsigned int dev_idx, const usb_setup_data_t *se
         if (lusbd_ep_clear_halt(dev_idx, dir, ep_num))
         {
             lusbd_ep_set_halt(dev_idx, 0, 0);
-            LUSBD_INFO("Dev(%u) setup set_feature endpoint_halt failed, dir:%u num:%u, ep0 halted", dev_idx, dir, ep_num);
+            LUSBD_INFO("Dev(%u) setup clear_feature endpoint_halt failed, dir:%u num:%u, ep0 halted", dev_idx, dir, ep_num);
             return;
         }
         lusbd_ep0_send_status(dev_idx);
@@ -1201,6 +1231,14 @@ static void setup_set_feature(unsigned int dev_idx, const usb_setup_data_t *setu
 
     if ((USB_REQ_FEATURE_ENDPOINT_HALT == feature) && (USB_REQ_RECIPIENT_ENDPOINT == setup_data->bmRequestType_recipient))
     {
+        if (   (0 != setup_data->wIndex_h)
+            || (0 != (setup_data->wIndex_l & 0x70)))
+        {
+            lusbd_ep_set_halt(dev_idx, 0, 0);
+            LUSBD_INFO("Dev(%u) setup set_feature endpoint invalid, wIndex:0x%02x%02x, ep0 halted",
+                       dev_idx, setup_data->wIndex_h, setup_data->wIndex_l);
+            return;
+        }
         dir = !!(setup_data->wIndex_l & 0x80);
         ep_num = setup_data->wIndex_l & 0x0f;
         if (ep_num && (USB_STATE_CONFIGURED > dev->dev_state))
