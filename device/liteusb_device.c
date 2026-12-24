@@ -1034,6 +1034,60 @@ void lusbd_reset_handler(unsigned int dev_idx, unsigned int speed)
     LUSBD_DEBUG("Dev(%u) reset, speed:%u", dev_idx, speed);
 }
 
+static void do_class_setup_cb(unsigned int dev_idx, const usb_setup_data_t *setup_data)
+{
+    lusbd_if_t *active_if;
+    lusbd_class_t *cls;
+
+    if (USB_REQ_RECIPIENT_INTERFACE == setup_data->bmRequestType_recipient)
+    {
+        if (USB_STATE_CONFIGURED > lusbd_dev_list[dev_idx].dev_state)
+        {
+            lusbd_ep_set_halt(dev_idx, 0, 0);
+            LUSBD_INFO("Dev(%u) class setup bmRequestType(0x%02x) unsupported in unconfigured state(%u), ep0 halted",
+                        dev_idx, setup_data->bmRequestType, lusbd_dev_list[dev_idx].dev_state);
+            return;
+        }
+        if (LUSBD_IF_LIST_LEN <= setup_data->wIndex_l)
+        {
+            lusbd_ep_set_halt(dev_idx, 0, 0);
+            LUSBD_INFO("Dev(%u) class setup invalid, if_num(%u) exceeds the max(%u), ep0 halted", dev_idx, setup_data->wIndex_l, LUSBD_IF_LIST_LEN);
+            return;
+        }
+        active_if = &lusbd_dev_list[dev_idx].active_ifs[setup_data->wIndex_l];
+
+        if (0 == active_if->used)
+        {
+            lusbd_ep_set_halt(dev_idx, 0, 0);
+            LUSBD_INFO("Dev(%u) class setup invalid, if_num(%u) is not used, ep0 halted", dev_idx, setup_data->wIndex_l);
+            return;
+        }
+        cls = &lusbd_class_list[active_if->class_idx];
+        if (cls->cb && cls->cb->setup)
+        {
+            cls->cb->setup(dev_idx, setup_data, cls->class_data);
+        }
+        else
+        {
+            lusbd_ep_set_halt(dev_idx, 0, 0);
+            LUSBD_INFO("Dev(%u) class setup if_num(%u) cb is NULL, ep0 halted", dev_idx, setup_data->wIndex_l);
+            return;
+        }
+    }
+    else if (USB_REQ_RECIPIENT_ENDPOINT == setup_data->bmRequestType_recipient)
+    {
+        lusbd_ep_set_halt(dev_idx, 0, 0);
+        LUSBD_INFO("Dev(%u) class setup request_type(%u) recipient(EP) unsupported, ep0 halted", dev_idx, setup_data->bmRequestType_type);
+        return;
+    }
+    else
+    {
+        lusbd_ep_set_halt(dev_idx, 0, 0);
+        LUSBD_INFO("Dev(%u) class setup bmRequestType(0x%02x) unsupported, ep0 halted", dev_idx, setup_data->bmRequestType);
+        return;
+    }
+}
+
 static void setup_get_status(unsigned int dev_idx, const usb_setup_data_t *setup_data)
 {
     lusbd_dev_t *dev;
@@ -1472,47 +1526,62 @@ static void setup_get_descriptor(unsigned int dev_idx, const usb_setup_data_t *s
 {
     unsigned int desc_type;
 
-    if (0x80 != setup_data->bmRequestType)
+    desc_type = setup_data->wValue_h;
+
+    if (0x80 == setup_data->bmRequestType)
+    {
+        if ((USB_DESC_TYPE_STRING != desc_type) && (setup_data->wIndex_h || setup_data->wIndex_l))
+        {
+            lusbd_ep_set_halt(dev_idx, 0, 0);
+            LUSBD_INFO("Dev(%u) setup get_descriptor invalid, bmRequestType:0x%02x wValue:0x%02x%02x wIndex:0x%02x%02x, ep0 halted",
+                       dev_idx, setup_data->bmRequestType, setup_data->wValue_h, setup_data->wValue_l, setup_data->wIndex_h, setup_data->wIndex_l);
+            return;
+        }
+
+        switch (desc_type)
+        {
+            case USB_DESC_TYPE_DEVICE:
+            {
+                get_device_desc(dev_idx, setup_data);
+                break;
+            }
+            case USB_DESC_TYPE_CONFIGURATION:
+            {
+                get_config_desc(dev_idx, setup_data, 0);
+                break;
+            }
+            case USB_DESC_TYPE_STRING:
+            {
+                get_string_desc(dev_idx, setup_data);
+                break;
+            }
+            case USB_DESC_TYPE_DEVICE_QUALIFIER:
+            {
+                get_device_qualifier_desc(dev_idx, setup_data);
+                break;
+            }
+            case USB_DESC_TYPE_OTHER_SPEED_CONFIGURATION:
+            {
+                get_config_desc(dev_idx, setup_data, 1);
+                break;
+            }
+            default:
+            {
+                lusbd_ep_set_halt(dev_idx, 0, 0);
+                LUSBD_INFO("Dev(%u) setup get_descriptor DescriptorType(%u) unsupported, ep0 halted", dev_idx, desc_type);
+                return;
+            }
+        }
+    }
+    else if (0x81 == setup_data->bmRequestType)
+    {
+        do_class_setup_cb(dev_idx, setup_data);
+    }
+    else
     {
         lusbd_ep_set_halt(dev_idx, 0, 0);
         LUSBD_INFO("Dev(%u) setup get_descriptor invalid, bmRequestType:0x%02x, ep0 halted", dev_idx, setup_data->bmRequestType);
         return;
-    }
-
-    desc_type = setup_data->wValue_h;
-    switch (desc_type)
-    {
-        case USB_DESC_TYPE_DEVICE:
-        {
-            get_device_desc(dev_idx, setup_data);
-            break;
-        }
-        case USB_DESC_TYPE_CONFIGURATION:
-        {
-            get_config_desc(dev_idx, setup_data, 0);
-            break;
-        }
-        case USB_DESC_TYPE_STRING:
-        {
-            get_string_desc(dev_idx, setup_data);
-            break;
-        }
-        case USB_DESC_TYPE_DEVICE_QUALIFIER:
-        {
-            get_device_qualifier_desc(dev_idx, setup_data);
-            break;
-        }
-        case USB_DESC_TYPE_OTHER_SPEED_CONFIGURATION:
-        {
-            get_config_desc(dev_idx, setup_data, 1);
-            break;
-        }
-        default:
-        {
-            lusbd_ep_set_halt(dev_idx, 0, 0);
-            LUSBD_INFO("Dev(%u) setup get_descriptor DescriptorType(%u) unsupported, ep0 halted", dev_idx, desc_type);
-            return;
-        }
     }
 }
 
@@ -1671,8 +1740,6 @@ void lusbd_setup_handler(unsigned int dev_idx, const uint8_t *setup_data)
 {
     lusbd_dev_t *dev;
     usb_setup_data_t *data = (usb_setup_data_t *)setup_data;
-    lusbd_if_t *active_if;
-    lusbd_class_t *cls;
 
 
     if ((LUSBD_DEV_COUNT <= dev_idx) || (NULL == setup_data))
@@ -1762,54 +1829,7 @@ void lusbd_setup_handler(unsigned int dev_idx, const uint8_t *setup_data)
     }
     else if ((USB_REQ_TYPE_CLASS == data->bmRequestType_type) || (USB_REQ_TYPE_VENDOR == data->bmRequestType_type))
     {
-        if (USB_REQ_RECIPIENT_INTERFACE == data->bmRequestType_recipient)
-        {
-            if (USB_STATE_CONFIGURED > lusbd_dev_list[dev_idx].dev_state)
-            {
-                lusbd_ep_set_halt(dev_idx, 0, 0);
-                LUSBD_INFO("Dev(%u) setup bmRequestType(0x%02x) unsupported in unconfigured state(%u), ep0 halted",
-                            dev_idx, data->bmRequestType, lusbd_dev_list[dev_idx].dev_state);
-                return;
-            }
-            if (LUSBD_IF_LIST_LEN <= data->wIndex_l)
-            {
-                lusbd_ep_set_halt(dev_idx, 0, 0);
-                LUSBD_INFO("Dev(%u) setup invalid, if_num(%u) exceeds the max(%u), ep0 halted", dev_idx, data->wIndex_l, LUSBD_IF_LIST_LEN);
-                return;
-            }
-            active_if = &lusbd_dev_list[dev_idx].active_ifs[data->wIndex_l];
-
-            if (0 == active_if->used)
-            {
-                lusbd_ep_set_halt(dev_idx, 0, 0);
-                LUSBD_INFO("Dev(%u) setup invalid, if_num:%u, ep0 halted", dev_idx, data->wIndex_l);
-                return;
-            }
-            cls = &lusbd_class_list[active_if->class_idx];
-            if (cls->cb && cls->cb->setup)
-            {
-                cls->cb->setup(dev_idx, data, cls->class_data);
-            }
-            else
-            {
-                lusbd_ep_set_halt(dev_idx, 0, 0);
-                LUSBD_INFO("Dev(%u) setup if_num(%u) class cb is NULL, ep0 halted", dev_idx, data->wIndex_l);
-                return;
-            }
-        }
-        else if (USB_REQ_RECIPIENT_ENDPOINT == data->bmRequestType_recipient)
-        {
-            lusbd_ep_set_halt(dev_idx, 0, 0);
-            LUSBD_INFO("Dev(%u) setup request_type(%u) recipient(EP) unsupported yet, ep0 halted", dev_idx, data->bmRequestType_type);
-            return;
-        }
-        else
-        {
-            lusbd_ep_set_halt(dev_idx, 0, 0);
-            LUSBD_INFO("Dev(%u) setup request_type(%u) recipient(%u) unsupported, ep0 halted",
-                       dev_idx, data->bmRequestType_type, data->bmRequestType_recipient);
-            return;
-        }
+        do_class_setup_cb(dev_idx, data);
     }
     else
     {
