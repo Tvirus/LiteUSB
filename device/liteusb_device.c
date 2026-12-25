@@ -1423,7 +1423,7 @@ static void get_device_desc(unsigned int dev_idx, const usb_setup_data_t *setup_
         lusbd_ep0_send(dev_idx, &lusbd_dev_list[dev_idx].dev_desc, sizeof(lusbd_dev_list[dev_idx].dev_desc), 1);
     else
         lusbd_ep0_send(dev_idx, &lusbd_dev_list[dev_idx].dev_desc, data_len, 0);
-    LUSBD_DEBUG("Dev(%u) setup get_device_descriptor, len:%u", dev_idx, data_len);
+    LUSBD_DEBUG("Dev(%u) setup get_device_descriptor, req_len:%u", dev_idx, data_len);
 }
 
 static void get_config_desc(unsigned int dev_idx, const usb_setup_data_t *setup_data, unsigned int other_speed)
@@ -1465,7 +1465,7 @@ static void get_config_desc(unsigned int dev_idx, const usb_setup_data_t *setup_
     if (cfg_count <= i)
     {
         lusbd_ep_set_halt(dev_idx, 0, 0);
-        LUSBD_INFO("Dev(%u) setup get_config_descriptor invalid, config desc index:%u, ep0 halted", dev_idx, desc_idx);
+        LUSBD_INFO("Dev(%u) setup get_config_descriptor invalid, config desc index:%u, ep0 halted", dev_idx, setup_data->wValue_l);
         return;
     }
     cfg = &lusbd_cfg_list[i];
@@ -1481,7 +1481,7 @@ static void get_config_desc(unsigned int dev_idx, const usb_setup_data_t *setup_
     else
         lusbd_ep0_send(dev_idx, cfg->cfg_desc_buf, data_len, 0);
 
-    LUSBD_DEBUG("Dev(%u) setup get_config_descriptor, index:%u len:%u desc_len:%u", dev_idx, desc_idx, data_len, total_length);
+    LUSBD_DEBUG("Dev(%u) setup get_config_descriptor, index:%u req_len:%u desc_len:%u", dev_idx, setup_data->wValue_l, data_len, total_length);
 }
 
 static void get_string_desc(unsigned int dev_idx, const usb_setup_data_t *setup_data)
@@ -1517,7 +1517,7 @@ static void get_string_desc(unsigned int dev_idx, const usb_setup_data_t *setup_
     else
         lusbd_ep0_send(dev_idx, buf, data_len, 0);
 
-    LUSBD_DEBUG("Dev(%u) setup get_string_descriptor, lang:0x%x index:%u len:%u str_len:%u", dev_idx, lang_id, desc_idx, data_len, str_len);
+    LUSBD_DEBUG("Dev(%u) setup get_string_descriptor, lang:0x%x index:%u req_len:%u str_len:%u", dev_idx, lang_id, desc_idx, data_len, str_len);
 }
 
 static void get_device_qualifier_desc(unsigned int dev_idx, const usb_setup_data_t *setup_data)
@@ -1534,7 +1534,7 @@ static void get_device_qualifier_desc(unsigned int dev_idx, const usb_setup_data
         lusbd_ep0_send(dev_idx, &lusbd_dev_list[dev_idx].dev_qualifier_desc, sizeof(lusbd_dev_list[dev_idx].dev_qualifier_desc), 1);
     else
         lusbd_ep0_send(dev_idx, &lusbd_dev_list[dev_idx].dev_qualifier_desc, data_len, 0);
-    LUSBD_DEBUG("Dev(%u) setup get_device_qualifier_descriptor, len:%u", dev_idx, data_len);
+    LUSBD_DEBUG("Dev(%u) setup get_device_qualifier_descriptor, req_len:%u", dev_idx, data_len);
 #endif
 }
 
@@ -1601,7 +1601,7 @@ static void setup_get_descriptor(unsigned int dev_idx, const usb_setup_data_t *s
     }
 }
 
-static void setup_set_descriptor(int dev_idx, const usb_setup_data_t *setup_data)
+static void setup_set_descriptor(unsigned int dev_idx, const usb_setup_data_t *setup_data)
 {
     lusbd_ep_set_halt(dev_idx, 0, 0);
     LUSBD_INFO("Dev(%u) setup set_descriptor unsupported, ep0 halted", dev_idx);
@@ -1717,26 +1717,26 @@ static void setup_get_interface(unsigned int dev_idx, const usb_setup_data_t *se
     if (0 == active_if->used)
     {
         lusbd_ep_set_halt(dev_idx, 0, 0);
-        LUSBD_INFO("Dev(%u) setup get_interface invalid, if_num:%u, ep0 halted", dev_idx, index);
+        LUSBD_INFO("Dev(%u) setup get_interface invalid, if_num(%u) is not used, ep0 halted", dev_idx, index);
         return;
     }
 
     dev->tx_buf.alt_setting = active_if->cur_alt;
     lusbd_ep0_send(dev_idx, &dev->tx_buf.alt_setting, sizeof(dev->tx_buf.alt_setting), 0);
-    LUSBD_DEBUG("Dev(%u) setup get_interface %u", dev_idx, active_if->cur_alt);
+    LUSBD_DEBUG("Dev(%u) setup get_interface, if_num:%u alt:%u", dev_idx, index, active_if->cur_alt);
 }
 
 static void setup_set_interface(unsigned int dev_idx, const usb_setup_data_t *setup_data)
 {
     lusbd_ep_set_halt(dev_idx, 0, 0);
-    LUSBD_INFO("Dev(%u) setup set_interface unsupported yet, ep0 halted", dev_idx);
+    LUSBD_INFO("Dev(%u) setup set_interface unsupported, ep0 halted", dev_idx);
     return;
 }
 
 static void setup_synch_frame(unsigned int dev_idx, const usb_setup_data_t *setup_data)
 {
     lusbd_ep_set_halt(dev_idx, 0, 0);
-    LUSBD_INFO("Dev(%u) setup synch_frame unsupported yet, ep0 halted", dev_idx);
+    LUSBD_INFO("Dev(%u) setup synch_frame unsupported, ep0 halted", dev_idx);
     return;
 
     if (   (0x82 != setup_data->bmRequestType)
@@ -1952,14 +1952,14 @@ void lusbd_data_out_handler(unsigned int dev_idx, unsigned int ep_num, uint8_t *
     if (LUSBD_MAX_PACKET_SIZE_EP0 < recv_len)
     {
         lusbd_ep_set_halt(dev_idx, 0, 0);
-        LUSBD_ERROR("ep0 out packet len(%u) exceeds MPS(%u), ep0 halted", recv_len, LUSBD_MAX_PACKET_SIZE_EP0);
+        LUSBD_ERROR("Dev(%u) ep0 out packet len(%u) exceeds MPS(%u), ep0 halted", dev_idx, recv_len, LUSBD_MAX_PACKET_SIZE_EP0);
         return;
     }
     if (dev->ep0_rx_remaining_len < recv_len)
     {
+        LUSBD_ERROR("Dev(%u) ep0 recv len(%u) exceeds expected len(%u), ep0 halted",
+                    dev_idx, dev->ep0_rx_total_len - dev->ep0_rx_remaining_len + recv_len, dev->ep0_rx_total_len);
         lusbd_ep_set_halt(dev_idx, 0, 0);
-        LUSBD_ERROR("ep0 recv len(%u) exceeds expected len(%u), ep0 halted",
-                    dev->ep0_rx_total_len - dev->ep0_rx_remaining_len + recv_len, dev->ep0_rx_total_len);
         return;
     }
 

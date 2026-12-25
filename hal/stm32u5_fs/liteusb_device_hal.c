@@ -266,7 +266,7 @@ int lusbd_hal_init_eps(unsigned int dev_idx, const lusbd_ep_t *out_ep_list, unsi
             LUSBD_ERROR("Set ep(%u) TxFiFo size %u failed", i, expanded_size / 4);
             return -1;
         }
-        LUSBD_DEBUG("Set ep(%u) TxFiFo size %u -> %u", i, ep->max_alt_mps, expanded_size / 4);
+        LUSBD_DEBUG("Set ep(%u) TxFiFo size %u -> %u", i, ep->max_alt_mps, expanded_size);
     }
 
     for (i = 1; i < out_ep_count; i++)
