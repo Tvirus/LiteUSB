@@ -1256,6 +1256,14 @@ static void setup_clear_feature(unsigned int dev_idx, const usb_setup_data_t *se
     }
     else if ((USB_REQ_FEATURE_DEVICE_REMOTE_WAKEUP == feature) && (USB_REQ_RECIPIENT_DEVICE == setup_data->bmRequestType_recipient))
     {
+        if (   (0 != setup_data->wIndex_h)
+            || (0 != setup_data->wIndex_l))
+        {
+            lusbd_ep_set_halt(dev_idx, 0, 0);
+            LUSBD_INFO("Dev(%u) setup clear_feature remote_wakeup invalid, wIndex:0x%02x%02x, ep0 halted",
+                       dev_idx, setup_data->wIndex_h, setup_data->wIndex_l);
+            return;
+        }
         lusbd_ep0_send_status(dev_idx);
         dev->remote_wakeup = 0;
         LUSBD_INFO("Dev(%u) setup clear_feature remote_wakeup", dev_idx);
@@ -1325,6 +1333,14 @@ static void setup_set_feature(unsigned int dev_idx, const usb_setup_data_t *setu
     }
     else if ((USB_REQ_FEATURE_DEVICE_REMOTE_WAKEUP == feature) && (USB_REQ_RECIPIENT_DEVICE == setup_data->bmRequestType_recipient))
     {
+        if (   (0 != setup_data->wIndex_h)
+            || (0 != setup_data->wIndex_l))
+        {
+            lusbd_ep_set_halt(dev_idx, 0, 0);
+            LUSBD_INFO("Dev(%u) setup set_feature remote_wakeup invalid, wIndex:0x%02x%02x, ep0 halted",
+                       dev_idx, setup_data->wIndex_h, setup_data->wIndex_l);
+            return;
+        }
         lusbd_ep0_send_status(dev_idx);
         dev->remote_wakeup = 1;
         LUSBD_INFO("Dev(%u) setup set_feature remote_wakeup", dev_idx);
@@ -1669,6 +1685,7 @@ static void setup_get_interface(unsigned int dev_idx, const usb_setup_data_t *se
 {
     lusbd_dev_t *dev;
     lusbd_if_t *active_if;
+    unsigned int index;
 
     if (   (0x81 != setup_data->bmRequestType)
         || (0 != setup_data->wValue_l)
@@ -1681,27 +1698,26 @@ static void setup_get_interface(unsigned int dev_idx, const usb_setup_data_t *se
                    dev_idx, setup_data->bmRequestType, setup_data->wValue_h, setup_data->wValue_l, setup_data->wLength_h, setup_data->wLength_l);
         return;
     }
-    dev = &lusbd_dev_list[dev_idx];
 
+    dev = &lusbd_dev_list[dev_idx];
     if (USB_STATE_CONFIGURED > dev->dev_state)
     {
         lusbd_ep_set_halt(dev_idx, 0, 0);
         LUSBD_INFO("Dev(%u) setup get_interface unsupported in unconfigured state(%u), ep0 halted", dev_idx, dev->dev_state);
         return;
     }
-    if (LUSBD_IF_LIST_LEN <= setup_data->wIndex_l)
+    index = (setup_data->wIndex_h << 8) | setup_data->wIndex_l;
+    if (LUSBD_IF_LIST_LEN <= index)
     {
         lusbd_ep_set_halt(dev_idx, 0, 0);
-        LUSBD_INFO("Dev(%u) setup get_interface invalid, if_num(%u) exceeds the max(%u), ep0 halted",
-                   dev_idx, setup_data->wIndex_l, LUSBD_IF_LIST_LEN);
+        LUSBD_INFO("Dev(%u) setup get_interface invalid, if_num(%u) exceeds the max(%u), ep0 halted", dev_idx, index, LUSBD_IF_LIST_LEN);
         return;
     }
-    active_if = &dev->active_ifs[setup_data->wIndex_l];
-
+    active_if = &dev->active_ifs[index];
     if (0 == active_if->used)
     {
         lusbd_ep_set_halt(dev_idx, 0, 0);
-        LUSBD_INFO("Dev(%u) setup get_interface invalid, if_num:%u, ep0 halted", dev_idx, setup_data->wIndex_l);
+        LUSBD_INFO("Dev(%u) setup get_interface invalid, if_num:%u, ep0 halted", dev_idx, index);
         return;
     }
 
