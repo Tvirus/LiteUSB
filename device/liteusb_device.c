@@ -1951,13 +1951,13 @@ void lusbd_data_out_handler(unsigned int dev_idx, unsigned int ep_num, uint8_t *
     }
     if (LUSBD_MAX_PACKET_SIZE_EP0 < recv_len)
     {
-        lusbd_ep_set_halt(0, 0, 0);
+        lusbd_ep_set_halt(dev_idx, 0, 0);
         LUSBD_ERROR("ep0 out packet len(%u) exceeds MPS(%u), ep0 halted", recv_len, LUSBD_MAX_PACKET_SIZE_EP0);
         return;
     }
     if (dev->ep0_rx_remaining_len < recv_len)
     {
-        lusbd_ep_set_halt(0, 0, 0);
+        lusbd_ep_set_halt(dev_idx, 0, 0);
         LUSBD_ERROR("ep0 recv len(%u) exceeds expected len(%u), ep0 halted",
                     dev->ep0_rx_total_len - dev->ep0_rx_remaining_len + recv_len, dev->ep0_rx_total_len);
         return;
